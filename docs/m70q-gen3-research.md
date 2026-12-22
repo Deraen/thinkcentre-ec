@@ -68,3 +68,18 @@ held for 10 s, then wrote the original back. The read-back immediately after the
 still 78, RPM stayed at ~1080 throughout, and the kernel logged nothing. Either the window is
 read-only from the host side, or the EC overwrote the byte within microseconds. Either way,
 no fan control through the window. Log: `captures/pwm_write_test.txt`.
+
+## EC mailbox pages (2026-12-22, `tools/ec_pages.py`, read command 0x80 only)
+The firmware's `GEMC` mailbox (CHEC/CHED at 0xFE0B00EC/ED select a page, CHEF=0x80 reads,
+CHF0 at 0xF0 is an ack counter) maps a page into 0xFE0B0000-0x0FF. Every read was acked.
+- `10:00`: flags (`00`=04, `10..1c` small values, `81`=0x97).
+- `10:01`: config-looking values: `00`=0x5A, `03`=0x9D, LE16 at `28`/`2a`=442, `36`=180,
+  `38`=500, `3c`=415, bytes `31`=0x55, `33`=0x51.
+- `10:02`..`10:1F`: all the same block (EC default for unknown pages?), including a table of
+  alternating 0x66/0x6A (102/106) at `50..6f` and LE16 1256 at `40`.
+- `00:03`: all zero (event flags that the GPE `_L24` handler reads and acks).
+Across modes 2 → 3 → 4 → 2, none of these pages changed, and in the 0x200 RAM window only the
+duty byte 0x76 changed (78 / 88 / 217). So the mode's fan curve is not visible through the
+mailbox pages the firmware uses. It lives in EC-internal memory that the SMI handler reaches
+some other way. No other bank was scanned (bank 0x00 may be hardware registers). Raw data:
+`captures/pages/`.

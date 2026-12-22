@@ -103,6 +103,7 @@ Tagging `vX.Y.Z` on GitHub builds the `.deb` and attaches it to a release.
 - `fanmode.py`: switch fan mode without a kernel module (works with Secure Boot on, needs lockdown off)
 - `ec_probe.py`: read-only probe of the classic EC ports 0x62/0x66
 - `pwm_write_test.py`: one-shot guarded write test of the duty byte (EC 0x76); it showed the byte is not writable
+- `ec_pages.py`: read EC pages through the firmware's EC mailbox (read command only); no fan curve is visible there
 
 ## Other models
 
