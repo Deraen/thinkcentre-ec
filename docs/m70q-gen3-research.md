@@ -1,0 +1,63 @@
+# ThinkCentre M70q Gen 3: fan RPM and EC temperatures on Linux
+
+Machine: 11UD000QMX, board 330B, BIOS M43KT34A, EC firmware string "M43CT17A"
+(EC RAM 0xE8). Ubuntu 26.04 live, kernel 7.0.0-30. Secure Boot on, lockdown `none`.
+
+## The ACPI EC is a stub, as on the M70t
+- `\_SB.PC00.LPCB.H_EC` (PNP0C09): `_STA` returns Zero, `ECAV`=0, no EmbeddedControl
+  OperationRegion. Linux binds no EC, so `/sys/kernel/debug/ec` stays empty after `ec_sys`.
+- `_FSL`/`_FST` (SSDT1, `TFN1`) are Intel DPTF template code gated on `ECAV`, so they are dead.
+  This board has no `FNSL`.
+
+## Ports 0x62/0x66 are not useful here (unlike the M70t)
+The EC answers the RD_EC handshake (status 0x08 after the 0x80 command, OBF after the
+address), but every byte from 0x00 to 0xFF reads 0x00, both idle and under load. See
+`ec_probe.py`.
+
+The EC also exposes a virtual SuperIO at 0x2E/0x2F (no unlock, chip ID 0x01 0x11):
+LDN 0x11 = PM1 0x62/0x66, 0x12 = 0xAA6/0xAAA, 0x17 = 0xAA8/0xAAC, 0x1E = 0xAA9/0xAAD,
+0x13 = 0x0AB0, 0x04 = 0x0A00, 0x03 = UART 0x3F8. These were enumerated read-only (only
+the LDN select was changed, then restored); no other channel was sent anything.
+
+## The real data: memory-mapped EC RAM at 0xFE0B0200
+The firmware reads EC RAM through an LPC/eSPI memory window: EC offset N is at
+physical `0xFE0B0200 + N` (`\_SB.GERC`). It uses plain byte reads with no handshake.
+`0xFE0B00EC..F0` is a mailbox (`GEMC`/`SEMC`) for something else. Never touch it.
+
+| EC off | Meaning | Source / evidence |
+|---|---|---|
+| 0x5C:0x5D | **Fan RPM, u16 big-endian** | `WMI1.WQD4` FANH/FANL; 1300 idle → ~1975 under load → ~1160 |
+| 0x30 | CPU temp, °C (PECI) | `WQD1` ECCT, `\_TZ.TZ00._TMP` (acpitz). Often **0 when idle** = invalid |
+| 0x32 | PCH temp, °C | `WQD2` PCHT, ~38 |
+| 0x26:0x27 | "Ambient", 8.8 fixed point | `WQD3` AMBT. Reads 11.25 °C, which is implausible; possibly an offset |
+| 0x24:0x25 | Temp 8.8, follows load with lag (35→50) | diff |
+| 0x3C:0x3D | Temp 8.8, follows load with lag (46→61) | diff |
+| 0x28:0x29 | Temp 8.8, steady ~33 (inlet?) | diff |
+| 0x3E:0x3F | Temp 8.8, steady ~44 | diff |
+| 0x3A:0x3B | Tracks 0x30 + ~11 under load, otherwise equals 0x26 | diff |
+| 0x76 | **Fan PWM duty, 0–255** (80 ≈ 1150 rpm, 217 ≈ 5200 rpm) | diff + mode test |
+| 0x7E, 0x80 | Step change under load (190→198, 102→106) | diff |
+
+Sample log: `captures/load_*.log` (1 s samples: 10 s idle, 40 s `stress-ng`, 40 s cooldown).
+
+## Coarse control
+- `think-lmi` exposes `IntelligentCoolingPerformanceMode` (current: `Balance mode`;
+  possible values: `Performance mode;Balance mode;Full Speed`), applied on reboot.
+- No `platform_profile`. The WMI GUID here is `887B54F3-DDDC-...`, one digit off the
+  `887B54E3-...` that `lenovo-wmi-gamezone` binds to, so that driver does not load.
+
+## Smart fan modes (tested 2026-12-22, `fanmode.py`)
+`\WMI2.WMG0` (GUID `887B54F3-...`, object "G0") method 5 sets the mode, and method 6 reads it
+back from `ICE4`. `fanmode.py` replays the same AML writes without a kernel module
+(`acpi_call` is blocked by Secure Boot): `ICE4` at GNVS+0xC9E, `ODV0` at GNVS+0x84F
+(GNVS = 0x40EBE000), then an SMI byte to port 0xB2. It skips the DPTF notifies.
+
+| Mode | ICE4 / SMI | Result (35 s stress-ng) |
+|---|---|---|
+| 2 | 1 / 0x93 | Boot default with BIOS "Balance mode". Idle ~1150–1200, load peak ~2100 rpm |
+| 3 | 0 / 0x94 | Idle ~1250–1350, load peak ~2100 rpm. Not distinguishable from mode 2 in this short test |
+| 4 | 2 / 0x95 | **Full speed**: duty 217/255, ~5200 rpm regardless of load |
+
+The switch is immediate (mode 4 → 3 dropped from 5200 to ~1300 rpm within seconds), and the mode
+was restored to 2 afterwards. A runtime switch is not expected to persist across reboot. Log:
+`captures/modes_220858.log` (+ `.marks`).

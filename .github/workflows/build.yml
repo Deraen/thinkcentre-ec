@@ -1,0 +1,41 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends debhelper dh-dkms dkms "linux-headers-$(uname -r)"
+
+      - name: Compile module against runner kernel
+        run: make -C src KVER="$(uname -r)"
+
+      - name: Build .deb
+        run: |
+          make -C src clean
+          dpkg-buildpackage -b -us -uc
+          mkdir -p dist && mv ../*.deb dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thinkcentre-ec-dkms
+          path: dist/*.deb
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.deb --title "$GITHUB_REF_NAME" --generate-notes

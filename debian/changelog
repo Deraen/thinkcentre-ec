@@ -1,0 +1,6 @@
+thinkcentre-ec (0.1.0) unstable; urgency=medium
+
+  * Initial release: hwmon (fan RPM, PWM duty, VRM/ambient/M.2/PCH temps)
+    and fan mode (platform_profile, fan_mode) for ThinkCentre M70q Gen 3.
+
+ -- Juho Teperi <juho.teperi@iki.fi>  Tue, 22 Dec 2026 22:26:10 +0000

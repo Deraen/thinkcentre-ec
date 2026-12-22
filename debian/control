@@ -1,0 +1,20 @@
+Source: thinkcentre-ec
+Section: kernel
+Priority: optional
+Maintainer: Juho Teperi <juho.teperi@iki.fi>
+Build-Depends: debhelper-compat (= 13), dh-sequence-dkms
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: thinkcentre-ec-dkms
+Architecture: all
+Depends: ${misc:Depends}
+Description: fan RPM, temperatures and fan mode for Lenovo ThinkCentre M70q Gen 3 (DKMS)
+ Out-of-tree kernel module for Lenovo ThinkCentre tiny desktops whose ACPI
+ embedded controller is a firmware stub, so the stock kernel shows no fan.
+ It reads the EC through the firmware's memory-mapped window and exposes a
+ hwmon device (fan1_input, pwm1, board temperatures) and the firmware fan
+ mode (balanced / performance / full speed) as platform_profile and as a
+ fan_mode sysfs attribute.
+ .
+ Currently supports the ThinkCentre M70q Gen 3 (board 330B).

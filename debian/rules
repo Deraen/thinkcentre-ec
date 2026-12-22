@@ -1,0 +1,16 @@
+#!/usr/bin/make -f
+include /usr/share/dpkg/pkg-info.mk
+
+SRCDIR := debian/thinkcentre-ec-dkms/usr/src/thinkcentre-ec-$(DEB_VERSION_UPSTREAM)
+
+%:
+	dh $@
+
+override_dh_auto_configure override_dh_auto_build override_dh_auto_test override_dh_auto_clean:
+
+override_dh_auto_install:
+	install -d $(SRCDIR)
+	install -m 644 src/Makefile src/thinkcentre_ec.c $(SRCDIR)/
+
+override_dh_dkms:
+	dh_dkms -V $(DEB_VERSION_UPSTREAM) -- dkms.conf

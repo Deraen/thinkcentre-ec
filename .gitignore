@@ -1,0 +1,16 @@
+src/*.o
+src/*.ko
+src/*.mod
+src/*.mod.c
+src/.*.cmd
+src/Module.symvers
+src/modules.order
+src/.tmp_versions/
+debian/.debhelper/
+debian/debhelper-build-stamp
+debian/files
+debian/*.substvars
+debian/thinkcentre-ec-dkms/
+*.deb
+debian/*.debhelper
+debian/*.debhelper.log

@@ -1,0 +1,114 @@
+# thinkcentre-ec
+
+Linux kernel module that shows fan RPM and board temperatures on Lenovo
+ThinkCentre tiny desktops and lets you switch the firmware fan mode.
+
+On these machines the ACPI embedded controller is a firmware stub
+(`H_EC._STA` returns 0), so Linux binds no EC driver and the fan shows as 0 or
+nothing at all. The firmware itself reads the EC through a memory-mapped window,
+and this driver reads that same window.
+
+Supported: **ThinkCentre M70q Gen 3** (board 330B, BIOS M43K, EC firmware M43C).
+
+Inspired by [thinkcentre-fan-control](https://github.com/blazingphoenix7/thinkcentre-fan-control)
+for Windows (M70t Gen 6). The M70q Gen 3 differs: its EC answers on ports
+0x62/0x66 but returns only zeros there, and the real data is in the MMIO window.
+See [docs/m70q-gen3-research.md](docs/m70q-gen3-research.md).
+
+## What you get
+
+`sensors` (example, expected output; not yet captured from a loaded module):
+
+```
+thinkcentre_ec-virtual-0
+fan1:        1160 RPM
+pwm1:          31%
+VRM:          +42.0°C
+Ambient:      +11.2°C
+M.2:          +33.2°C
+PCH:          +38.0°C
+EC 3C:        +53.8°C
+EC 3E:        +45.0°C
+```
+
+CPU core and package temperatures are left to `coretemp`.
+
+Fan mode, via the firmware's own WMI method (the same call Lenovo's Windows tooling makes):
+
+| `fan_mode` | `platform_profile` | Behaviour |
+|---|---|---|
+| `balanced` | `balanced` | Default ("Balance mode" in BIOS). ~1150 rpm idle |
+| `performance` | `performance` | Slightly higher idle (~1300 rpm) |
+| `full-speed` | `max-power` | Fan pinned at ~5200 rpm |
+
+```sh
+cat /sys/firmware/acpi/platform_profile
+echo max-power | sudo tee /sys/firmware/acpi/platform_profile
+
+# or, without platform_profile:
+cat /sys/bus/wmi/drivers/thinkcentre_ec/*/fan_mode
+echo full-speed | sudo tee /sys/bus/wmi/drivers/thinkcentre_ec/*/fan_mode
+```
+
+The mode is not persistent: it resets to the BIOS setting on reboot. The BIOS
+setting itself can be changed with `think-lmi`
+(`/sys/class/firmware-attributes/thinklmi/attributes/IntelligentCoolingPerformanceMode`).
+
+Exact RPM control is not possible: the EC runs its own fan curve, and nothing
+the firmware exposes sets a duty cycle.
+
+## Install
+
+Download `thinkcentre-ec-dkms_*.deb` from Releases, then:
+
+```sh
+sudo apt install ./thinkcentre-ec-dkms_*_all.deb
+sudo modprobe thinkcentre_ec   # autoloads on next boot
+```
+
+### Secure Boot
+
+DKMS signs the module with the machine's MOK key. With Secure Boot on, that key
+must be enrolled once, or the module is rejected with `Key was rejected by service`:
+
+```sh
+sudo mokutil --import /var/lib/shim-signed/mok/MOK.der
+# reboot, choose "Enroll MOK" in the blue MokManager screen, enter the password
+```
+
+Alternatively, disable Secure Boot in the BIOS.
+
+## Build from source
+
+```sh
+make -C src                 # build against the running kernel
+sudo insmod src/thinkcentre_ec.ko
+dpkg-buildpackage -b -us -uc   # build the .deb (needs debhelper, dh-dkms)
+```
+
+Tagging `vX.Y.Z` on GitHub builds the `.deb` and attaches it to a release.
+
+## Safety
+
+- The driver only **reads** the EC window, with byte loads, exactly like the firmware's ACPI code.
+- The fan mode is changed only through the firmware's WMI method, with the values the firmware defines.
+- It binds only on matching DMI **and** EC firmware id `M43C*`. `force=1` skips both checks;
+  don't use it on other models unless you have checked their ACPI tables.
+
+## Tools
+
+`tools/` contains the userspace scripts used to reverse-engineer this (root required):
+
+- `ec_window.py`: dump/watch/log the EC RAM window
+- `fanmode.py`: switch fan mode without a kernel module (works with Secure Boot on, needs lockdown off)
+- `ec_probe.py`: read-only probe of the classic EC ports 0x62/0x66
+
+## Other models
+
+Other ThinkCentres probably use the same scheme with different offsets. To add one:
+dump the ACPI tables (`acpidump -b; iasl -d dsdt.dat`), then look for `0xFE0B`
+SystemMemory regions and the `WMG0` method. Issues and pull requests with findings are welcome.
+
+## License
+
+GPL-2.0-or-later
