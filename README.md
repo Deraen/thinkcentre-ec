@@ -10,10 +10,10 @@ and this driver reads that same window.
 
 Supported: **ThinkCentre M70q Gen 3** (board 330B, BIOS M43K, EC firmware M43C).
 
-Inspired by [thinkcentre-fan-control](https://github.com/blazingphoenix7/thinkcentre-fan-control)
-for Windows (M70t Gen 6). The M70q Gen 3 differs: its EC answers on ports
-0x62/0x66 but returns only zeros there, and the real data is in the MMIO window.
-See [docs/m70q-gen3-research.md](docs/m70q-gen3-research.md).
+This builds on Aaryan Mehta's [thinkcentre-fan-control](https://github.com/blazingphoenix7/thinkcentre-fan-control)
+for Windows (M70t Gen 6); see [Credits](#credits). The M70q Gen 3 differs: its EC
+answers on ports 0x62/0x66 but returns only zeros there, and the real data is in
+the MMIO window. See [docs/m70q-gen3-research.md](docs/m70q-gen3-research.md).
 
 ## What you get
 
@@ -108,6 +108,27 @@ Tagging `vX.Y.Z` on GitHub builds the `.deb` and attaches it to a release.
 Other ThinkCentres probably use the same scheme with different offsets. To add one:
 dump the ACPI tables (`acpidump -b; iasl -d dsdt.dat`), then look for `0xFE0B`
 SystemMemory regions and the `WMG0` method. Issues and pull requests with findings are welcome.
+
+## Credits
+
+This driver exists because of the reverse engineering that Aaryan Mehta did on the
+ThinkCentre M70t Gen 6 for [thinkcentre-fan-control](https://github.com/blazingphoenix7/thinkcentre-fan-control)
+(MIT). Its findings were the starting point here:
+
+- The ACPI EC on these desktops is a firmware stub, which is why every tool reports 0 RPM,
+  yet a real EC still sits behind it and the tach can be read directly
+  ([EC decode](https://github.com/blazingphoenix7/thinkcentre-fan-control/blob/main/docs/research/ec-decode-m70t.md)).
+- The method: probe the EC read-only, then diff idle against CPU load to find the RPM
+  word and the temperature bytes.
+- Coarse control goes through Lenovo's GameZone WMI `SetSmartFanMode`, and true full speed
+  through the BIOS `IntelligentCoolingPerformanceMode` setting.
+- Exact-RPM control is not reachable: the bounded write tests showed the load-correlated
+  EC bytes are read-only, and `_FSL` depends on an `FNSL` method that no static table defines.
+  This saved repeating risky write experiments here.
+
+The M70q-specific parts (the MMIO window, its offsets, the WMI2 mode numbers and the
+SMI path) were worked out for this project. No code was copied; `tools/ec_probe.py`
+implements the same standard ACPI EC read handshake.
 
 ## License
 
