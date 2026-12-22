@@ -61,3 +61,10 @@ back from `ICE4`. `fanmode.py` replays the same AML writes without a kernel modu
 The switch is immediate (mode 4 → 3 dropped from 5200 to ~1300 rpm within seconds), and the mode
 was restored to 2 afterwards. A runtime switch is not expected to persist across reboot. Log:
 `captures/modes_220858.log` (+ `.marks`).
+
+## Duty byte write test (2026-12-22, `tools/pwm_write_test.py`)
+Wrote 150 to EC 0x76 (physical 0xFE0B0276; one uncached byte store, mode 2, idle duty 78),
+held for 10 s, then wrote the original back. The read-back immediately after the write was
+still 78, RPM stayed at ~1080 throughout, and the kernel logged nothing. Either the window is
+read-only from the host side, or the EC overwrote the byte within microseconds. Either way,
+no fan control through the window. Log: `captures/pwm_write_test.txt`.

@@ -54,8 +54,8 @@ The mode is not persistent: it resets to the BIOS setting on reboot. The BIOS
 setting itself can be changed with `think-lmi`
 (`/sys/class/firmware-attributes/thinklmi/attributes/IntelligentCoolingPerformanceMode`).
 
-Exact RPM control is not possible: the EC runs its own fan curve, and nothing
-the firmware exposes sets a duty cycle.
+Exact RPM control is not possible: the EC runs its own fan curve, nothing the
+firmware exposes sets a duty cycle, and writes to the duty byte (EC 0x76) are ignored.
 
 ## Install
 
@@ -102,6 +102,7 @@ Tagging `vX.Y.Z` on GitHub builds the `.deb` and attaches it to a release.
 - `ec_window.py`: dump/watch/log the EC RAM window
 - `fanmode.py`: switch fan mode without a kernel module (works with Secure Boot on, needs lockdown off)
 - `ec_probe.py`: read-only probe of the classic EC ports 0x62/0x66
+- `pwm_write_test.py`: one-shot guarded write test of the duty byte (EC 0x76); it showed the byte is not writable
 
 ## Other models
 
