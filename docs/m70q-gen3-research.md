@@ -83,3 +83,14 @@ duty byte 0x76 changed (78 / 88 / 217). So the mode's fan curve is not visible t
 mailbox pages the firmware uses. It lives in EC-internal memory that the SMI handler reaches
 some other way. No other bank was scanned (bank 0x00 may be hardware registers). Raw data:
 `captures/pages/`.
+
+## I/O range 0x0A00 (LDN 0x04), read-only (2026-12-22)
+Checked because [m920q-fanctl](https://github.com/priyaranjankumar/m920q-fanctl) gets duty
+control on the M920q through a Nuvoton NCT6686D at 0x0A20 (page/index/data 0x0A24-26). The
+SuperIO here is a different chip (ID 0x01 0x11), and LDN 0x04 is active with base 0x0A00.
+The firmware reserves 0x0A00-0x0A9F (`PNP0C02:00`). Read 0x0A00-0x0A2F with inb only, once a
+second for 85 s, through idle, `stress-ng` load, mode 4 and back to mode 2. No writes, not
+even page/index selects.
+- 0x0A00-0x0A1F: 0x00, except 0x0A06 = 0xFF. 0x0A20-0x0A2F: all 0xFF (not decoded, so
+  there is no NCT6686D-style chip).
+- No byte changed while duty went 78 → 217 and RPM 1108 → 5142. Nothing here tracks the fan.
