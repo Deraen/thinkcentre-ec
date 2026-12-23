@@ -18,7 +18,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends debhelper dh-dkms dkms "linux-headers-$(uname -r)"
+          sudo apt-get install -y --no-install-recommends build-essential debhelper dh-dkms dkms "linux-headers-$(uname -r)"
 
       - name: Compile module against runner kernel
         run: make -C src KVER="$(uname -r)"

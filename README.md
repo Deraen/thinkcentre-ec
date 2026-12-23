@@ -17,19 +17,23 @@ the MMIO window. See [docs/m70q-gen3-research.md](docs/m70q-gen3-research.md).
 
 ## What you get
 
-`sensors` (example, expected output; not yet captured from a loaded module):
+`sensors` on an M70q Gen 3, idle in `balanced` mode:
 
 ```
 thinkcentre_ec-virtual-0
-fan1:        1160 RPM
-pwm1:          31%
-VRM:          +42.0°C
-Ambient:      +11.2°C
-M.2:          +33.2°C
-PCH:          +38.0°C
-EC 3C:        +53.8°C
-EC 3E:        +45.0°C
+Adapter: Virtual device
+fan1:        1182 RPM
+VRM:          +40.5°C
+Ambient:      +14.2°C
+M.2:          +37.9°C
+PCH:          +48.0°C
+EC 3C:        +54.8°C
+EC 3E:        +52.1°C
+pwm1:             40%
 ```
+
+The `pwm1` percentage printed here does not match the driver's raw value: the sysfs
+file `pwm1` read 80 of 255 (31%) at the same time. Use the sysfs value.
 
 CPU core and package temperatures are left to `coretemp`.
 
